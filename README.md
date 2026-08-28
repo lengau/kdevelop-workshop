@@ -1,4 +1,16 @@
-# Simple KDevelop Plugin
+# KDevelop Workshop Manager Plugin
+
+## Overview
+The KDevelop Workshop Manager Plugin provides an integrated interface within KDevelop to discover, manage, and execute predefined automated workflows, referred to as "workshops," for your projects.
+
+Workshops are designed to handle complex, repetitive, or specialized tasks (e.g., code generation, specific build steps, external tool execution) that require a controlled lifecycle (launch, running, stopping). This plugin interfaces with the backend Workshop Daemon (workshopd) API to monitor workshop states, manage transitions, and stream the execution output directly into an integrated terminal view.
+
+### Key Features
+*   **Project Discovery:** Automatically lists available projects managed by KDevelop.
+*   **Workshop Management:** Allows selection and listing of defined workshops for the active project.
+*   **Lifecycle Control:** Provides controls to Start, Stop, or Launch a workshop, respecting its current operational state (e.g., Ready, Running, Stopped).
+*   **Real-time Feedback:** Displays all workshop execution output and status updates in a dedicated, integrated terminal window.
+*   **State Synchronization:** Automatically refreshes the list of workshops and updates control buttons based on the current state reported by the workshop daemon.
 
 ## Installation instructions
 
