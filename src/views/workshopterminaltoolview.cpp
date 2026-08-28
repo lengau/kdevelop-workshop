@@ -31,7 +31,7 @@ WorkshopTerminalToolView::WorkshopTerminalToolView(kdevelop_workshop* plugin, QW
     , m_plugin(plugin)
     , m_refreshing(false)
 {
-    setWindowIcon(QIcon::fromTheme(QStringLiteral("utilities-terminal")));
+    setWindowIcon(QIcon::fromTheme(i18n("utilities-terminal")));
 
     auto* mainLayout = new QVBoxLayout(this);
     mainLayout->setContentsMargins(0, 0, 0, 0);
@@ -40,20 +40,20 @@ WorkshopTerminalToolView::WorkshopTerminalToolView(kdevelop_workshop* plugin, QW
     auto* headerLayout = new QHBoxLayout();
     headerLayout->setContentsMargins(4, 4, 4, 4);
 
-    headerLayout->addWidget(new QLabel(QStringLiteral("Project:"), this));
+    headerLayout->addWidget(new QLabel(i18n("Project:"), this));
     m_projectCombo = new QComboBox(this);
     connect(m_projectCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this,
             &WorkshopTerminalToolView::onProjectChanged);
     headerLayout->addWidget(m_projectCombo);
 
-    headerLayout->addWidget(new QLabel(QStringLiteral("Workshop:"), this));
+    headerLayout->addWidget(new QLabel(i18n("Workshop:"), this));
     m_workshopCombo = new QComboBox(this);
     connect(m_workshopCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this,
             &WorkshopTerminalToolView::updateWorkshopState);
     headerLayout->addWidget(m_workshopCombo);
 
     m_startBtn = new QPushButton(this);
-    m_startBtn->setIcon(QIcon::fromTheme(QStringLiteral("media-playback-start")));
+    m_startBtn->setIcon(QIcon::fromTheme(i18n("media-playback-start")));
     m_startBtn->hide();
     connect(m_startBtn, &QPushButton::clicked, this, &WorkshopTerminalToolView::startWorkshop);
     headerLayout->addWidget(m_startBtn);
@@ -137,7 +137,7 @@ void WorkshopTerminalToolView::onProjectChanged(int index)
     if (index < 0 || m_projectCombo->count() == 0) {
         m_refreshing = false;
         clearTerminal();
-        showStatusMessage(QStringLiteral("No open projects."));
+        showStatusMessage(i18n("No open projects."));
         return;
     }
 
@@ -222,7 +222,7 @@ void WorkshopTerminalToolView::updateWorkshopState()
     if (index < 0) {
         m_startBtn->hide();
         clearTerminal();
-        showStatusMessage(QStringLiteral("No workshops available."));
+        showStatusMessage(i18n("No workshops available."));
         return;
     }
 
@@ -244,8 +244,8 @@ void WorkshopTerminalToolView::updateWorkshopState()
     m_startBtn->setEnabled(true);
 
     if (isReady) {
-        m_startBtn->setText(QStringLiteral("Stop Workshop"));
-        m_startBtn->setIcon(QIcon::fromTheme(QStringLiteral("media-playback-stop")));
+        m_startBtn->setText(i18n("Stop Workshop"));
+        m_startBtn->setIcon(QIcon::fromTheme(i18n("media-playback-stop")));
         if (m_connectedWorkshop != workshopName) {
             connectToWorkshop(workshopName);
         }
@@ -253,31 +253,26 @@ void WorkshopTerminalToolView::updateWorkshopState()
         m_connectedWorkshop.clear();
         clearTerminal();
 
-        m_startBtn->setIcon(QIcon::fromTheme(QStringLiteral("media-playback-start")));
+        m_startBtn->setIcon(QIcon::fromTheme(i18n("media-playback-start")));
         if (needsLaunch) {
-            m_startBtn->setText(QStringLiteral("Launch Workshop"));
-            showStatusMessage(QStringLiteral("<h3>Workshop <b>%1</b> is not launched</h3><p>Click 'Launch Workshop' "
-                                             "above to build and start it.</p>")
-                                  .arg(workshopName));
+            m_startBtn->setText(i18n("Launch Workshop"));
+            showStatusMessage(i18n("<h3>Workshop <b>%1</b> is not launched</h3><p>Click 'Launch Workshop' above to build and start it.</p>", workshopName));
         } else if (status.toLower() == QLatin1String("starting") || status.toLower() == QLatin1String("launching")) {
             m_startBtn->setEnabled(false);
-            m_startBtn->setIcon(QIcon::fromTheme(QStringLiteral("view-refresh")));
-            m_startBtn->setText(status.toLower() == QLatin1String("launching") ? QStringLiteral("Launching...")
-                                                                               : QStringLiteral("Starting..."));
+            m_startBtn->setIcon(QIcon::fromTheme(i18n("view-refresh")));
+            m_startBtn->setText(status.toLower() == QLatin1String("launching") ? i18n("Launching...") : i18n("Starting..."));
             showStatusMessage(
-                QStringLiteral("<h3>Workshop <b>%1</b> is starting...</h3><p>Please wait while the container runs.</p>")
-                    .arg(workshopName));
+                i18n("<h3>Workshop <b>%1</b> is starting...</h3><p>Please wait while the container runs.</p>", workshopName));
         } else if (status.toLower() == QLatin1String("stopping")) {
             m_startBtn->setEnabled(false);
-            m_startBtn->setIcon(QIcon::fromTheme(QStringLiteral("view-refresh")));
-            m_startBtn->setText(QStringLiteral("Stopping..."));
+            m_startBtn->setIcon(QIcon::fromTheme(i18n("view-refresh")));
+            m_startBtn->setText(i18n("Stopping..."));
             showStatusMessage(
-                QStringLiteral("<h3>Workshop <b>%1</b> is stopping...</h3><p>Please wait.</p>").arg(workshopName));
+                i18n("<h3>Workshop <b>%1</b> is stopping...</h3><p>Please wait.</p>", workshopName));
         } else {
-            m_startBtn->setText(QStringLiteral("Start Workshop"));
+            m_startBtn->setText(i18n("Start Workshop"));
             showStatusMessage(
-                QStringLiteral("<h3>Workshop <b>%1</b> is stopped</h3><p>Click 'Start Workshop' above to run it.</p>")
-                    .arg(workshopName));
+                i18n("<h3>Workshop <b>%1</b> is stopped</h3><p>Click 'Start Workshop' above to run it.</p>", workshopName));
         }
     }
 }
@@ -336,14 +331,14 @@ void WorkshopTerminalToolView::connectToWorkshop(const QString& workshopName)
                 if (!partPtr)
                     return;
                 if (auto* iface = qobject_cast<TerminalInterface*>(partPtr.data())) {
-                    iface->sendInput(QStringLiteral("clear && workshop shell %1; exit\n").arg(workshopName));
+                    iface->sendInput(i18n("clear && workshop shell %1; exit\n").arg(workshopName));
                 }
             });
         } else {
-            showStatusMessage(QStringLiteral("Failed to load Konsole Terminal Interface."));
+            showStatusMessage(i18n("Failed to load Konsole Terminal Interface."));
         }
     } else {
-        showStatusMessage(QStringLiteral("Failed to load konsolepart plugin (kf6/parts/konsolepart)."));
+        showStatusMessage(i18n("Failed to load konsolepart plugin (kf6/parts/konsolepart)."));
     }
 }
 
@@ -379,11 +374,11 @@ void WorkshopTerminalToolView::startWorkshop()
 
     m_startBtn->setEnabled(false);
     if (action == QStringLiteral("stop")) {
-        m_startBtn->setText(QStringLiteral("Stopping..."));
+        m_startBtn->setText(i18n("Stopping..."));
     } else if (action == QStringLiteral("launch")) {
-        m_startBtn->setText(QStringLiteral("Launching..."));
+        m_startBtn->setText(i18n("Launching..."));
     } else {
-        m_startBtn->setText(QStringLiteral("Starting..."));
+        m_startBtn->setText(i18n("Starting..."));
     }
 
     QString projectPath = m_projectCombo->currentData().toString();
@@ -392,12 +387,11 @@ void WorkshopTerminalToolView::startWorkshop()
 
     if (action == QStringLiteral("stop")) {
         showStatusMessage(
-            QStringLiteral("<h3>Stopping workshop <b>%1</b>...</h3><p>Connecting to API...</p>").arg(workshopName));
+            i18n("<h3>Stopping workshop <b>%1</b>...</h3><p>Connecting to API...</p>", workshopName));
     } else {
         showStatusMessage(
-            QStringLiteral("<h3>%1 workshop <b>%2</b>...</h3><p>Connecting to API...</p>")
-                .arg(action == QStringLiteral("launch") ? QStringLiteral("Launching") : QStringLiteral("Starting"))
-                .arg(workshopName));
+            i18n("<h3>%1 workshop <b>%2</b>...</h3><p>Connecting to API...</p>",
+                    action == QStringLiteral("launch") ? i18n("Launching") : i18n("Starting"), workshopName));
     }
 
     WorkshopApi::queryAsync(
@@ -423,10 +417,9 @@ void WorkshopTerminalToolView::startWorkshop()
             if (projectId.isEmpty()) {
                 m_startBtn->setEnabled(true);
                 updateWorkshopState();
-                KMessageBox::error(this,
-                                   i18n("Failed to start/stop/launch workshop %1: %2", workshopName,
-                                        QStringLiteral("Project is not registered in workshopd.")),
-                                   i18n("Action Failed"));
+                KMessageBox::error(
+                    this, i18n("Failed to start/stop/launch workshop %1: %2", workshopName, QStringLiteral("Project is not registered in workshopd.")),
+                    i18n("Action Failed"));
                 return;
             }
 
@@ -507,8 +500,7 @@ void WorkshopTerminalToolView::startWorkshop()
                                 m_startBtn->setEnabled(true);
                                 updateWorkshopState();
                                 KMessageBox::error(
-                                    this,
-                                    i18n("Failed to start/stop/launch workshop %1: %2", workshopName, errorMessage),
+                                    this, i18n("Failed to start/stop/launch workshop %1: %2", workshopName, errorMessage),
                                     i18n("Action Failed"));
                             } else {
                                 Q_EMIT m_plugin->workshopsRefreshed();
