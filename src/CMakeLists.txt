@@ -7,6 +7,7 @@ set(kdevelop-workshop_SRCS
     views/projectselectionguard.cpp
     views/workshoptoolview.cpp
     views/workshopterminaltoolview.cpp
+    workshopchangejob.cpp
     wizard/workshopwizard.cpp
     sketchsdk/sketchsdkpanel.cpp
     sketchsdk/parsesketchsdk.cpp
@@ -36,6 +37,7 @@ target_link_libraries(kdevelop-workshop
     KDev::Interfaces
     KDev::Util
     KDev::Sublime
+    KF6::CoreAddons
     KF6::ConfigCore
     KF6::Parts
     KF6::WidgetsAddons

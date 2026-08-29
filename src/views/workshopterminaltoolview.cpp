@@ -1,6 +1,7 @@
 #include "workshopterminaltoolview.h"
 #include "kdevelop-workshop.h"
 #include "api/workshopapi.h"
+#include "workshopchangejob.h"
 #include "views/projectselectionguard.h"
 
 #include <QVBoxLayout>
@@ -430,90 +431,18 @@ void WorkshopTerminalToolView::startWorkshop()
                 return;
             }
 
-            QJsonObject req;
-            req.insert(QStringLiteral("names"), QJsonArray{workshopName});
-            req.insert(QStringLiteral("action"), action);
-            WorkshopApi::queryAsync(
-                QStringLiteral("/v1/projects/%1/workshops").arg(projectId),
-                QJsonDocument(req).toJson(QJsonDocument::Compact), QStringLiteral("POST"), this,
-                [this, projectPath, workshopName](const QJsonDocument& resp) {
-                    if (!ProjectSelectionGuard::selectionMatches(projectPath, m_projectCombo->currentData().toString())
-                        || m_workshopCombo->currentText() != workshopName) {
-                        updateWorkshopState();
-                        return;
-                    }
-
-                    bool success = false;
-                    QString errorMessage;
-                    QString changeId;
-
-                    if (!resp.isEmpty()) {
-                        QJsonObject respObj = resp.object();
-                        if (respObj.value(QStringLiteral("type")).toString() == QLatin1String("error")) {
-                            errorMessage = respObj.value(QStringLiteral("result"))
-                                               .toObject()
-                                               .value(QStringLiteral("message"))
-                                               .toString();
-                        } else {
-                            success = true;
-                            changeId = respObj.value(QStringLiteral("result"))
-                                           .toObject()
-                                           .value(QStringLiteral("id"))
-                                           .toString();
-                        }
-                    } else {
-                        errorMessage = QStringLiteral("Connection failed or invalid response from workshopd API.");
-                    }
-
-                    if (!success) {
-                        m_startBtn->setEnabled(true);
-                        updateWorkshopState();
-                        KMessageBox::error(
-                            this, i18n("Failed to start/stop/launch workshop %1: %2", workshopName, errorMessage),
-                            i18n("Action Failed"));
-                        return;
-                    }
-
-                    if (changeId.isEmpty()) {
-                        Q_EMIT m_plugin->workshopsRefreshed();
-                        return;
-                    }
-
-                    WorkshopApi::queryAsync(
-                        QStringLiteral("/v1/changes/%1/wait").arg(changeId), this,
-                        [this, projectPath, workshopName](const QJsonDocument& waitResp) {
-                            if (!ProjectSelectionGuard::selectionMatches(projectPath,
-                                                                         m_projectCombo->currentData().toString())
-                                || m_workshopCombo->currentText() != workshopName) {
-                                updateWorkshopState();
-                                return;
-                            }
-
-                            bool waitSuccess = true;
-                            QString errorMessage;
-                            if (!waitResp.isEmpty()) {
-                                QJsonObject waitResult = waitResp.object().value(QStringLiteral("result")).toObject();
-                                QString changeStatus = waitResult.value(QStringLiteral("status")).toString();
-                                if (changeStatus == QLatin1String("Error")) {
-                                    waitSuccess = false;
-                                    errorMessage = waitResult.value(QStringLiteral("err")).toString();
-                                }
-                            } else {
-                                waitSuccess = false;
-                                errorMessage = QStringLiteral("Timed out waiting for change to complete.");
-                            }
-
-                            if (!waitSuccess) {
-                                m_startBtn->setEnabled(true);
-                                updateWorkshopState();
-                                KMessageBox::error(
-                                    this,
-                                    i18n("Failed to start/stop/launch workshop %1: %2", workshopName, errorMessage),
-                                    i18n("Action Failed"));
-                            } else {
-                                Q_EMIT m_plugin->workshopsRefreshed();
-                            }
-                        });
-                });
+            auto* job = new WorkshopChangeJob(projectId, workshopName, action, this);
+            connect(job, &KJob::result, this, [this, workshopName, action](KJob* job) {
+                m_startBtn->setEnabled(true);
+                if (job->error()) {
+                    KMessageBox::error(
+                        this, i18n("Failed to start/stop/launch workshop %1: %2", workshopName, job->errorText()),
+                        i18n("Action Failed"));
+                } else {
+                    Q_EMIT m_plugin->workshopsRefreshed();
+                }
+                updateWorkshopState();
+                job->deleteLater();
+            });
         });
 }
