@@ -62,6 +62,7 @@ When writing C++ code for the KDevelop plugin, adhere to the upstream KDevelop `
   uncommitted changes do not carry over onto the new branch.
 - **Conventional Commits**: Commit messages must follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) and be no longer than 80 characters. Use the following types:
   - `ci`, `build`, `feat`, `fix`, `perf`, `refactor`, `style`, `test`, `docs`, `chore`
+- **Linting**: Run `pre-commit run --all-files` and `clang-format --style=file -i` on modified files before committing. Use the `diff-auditor` skill (`python3 /home/alex.lowe@canonical.com/.agents/skills/diff-auditor/scripts/audit_diff.py --base main`) before creating a PR.
 - **Verification**: Always verify building, formatting, and installation tests locally or check GitHub Actions run results before concluding a task.
 
 ---
