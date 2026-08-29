@@ -9,8 +9,8 @@ class WorkshopChangeJob : public KJob
 {
     Q_OBJECT
 public:
-    WorkshopChangeJob(const QString& projectId, const QString& workshopName,
-                      const QString& action, QObject* parent = nullptr);
+    WorkshopChangeJob(const QString& projectId, const QString& workshopName, const QString& action,
+                      QObject* parent = nullptr);
 
     void start() override;
     void kill();

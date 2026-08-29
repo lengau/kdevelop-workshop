@@ -6,8 +6,8 @@
 #include <QTimer>
 #include <KLocalizedString>
 
-WorkshopChangeJob::WorkshopChangeJob(const QString& projectId, const QString& workshopName,
-                                     const QString& action, QObject* parent)
+WorkshopChangeJob::WorkshopChangeJob(const QString& projectId, const QString& workshopName, const QString& action,
+                                     QObject* parent)
     : KJob(parent)
     , m_projectId(projectId)
     , m_workshopName(workshopName)
@@ -21,13 +21,14 @@ WorkshopChangeJob::WorkshopChangeJob(const QString& projectId, const QString& wo
 void WorkshopChangeJob::start()
 {
     QJsonObject req;
-    req.insert(QStringLiteral("names"), QJsonArray{ m_workshopName });
+    req.insert(QStringLiteral("names"), QJsonArray{m_workshopName});
     req.insert(QStringLiteral("action"), m_action);
 
-    WorkshopApi::queryAsync(
-        QStringLiteral("/v1/projects/%1/workshops").arg(m_projectId),
-        QJsonDocument(req).toJson(QJsonDocument::Compact), QStringLiteral("POST"), this,
-        [this](const QJsonDocument& doc) { onPostFinished(doc); });
+    WorkshopApi::queryAsync(QStringLiteral("/v1/projects/%1/workshops").arg(m_projectId),
+                            QJsonDocument(req).toJson(QJsonDocument::Compact), QStringLiteral("POST"), this,
+                            [this](const QJsonDocument& doc) {
+                                onPostFinished(doc);
+                            });
 }
 
 void WorkshopChangeJob::kill()
@@ -51,15 +52,10 @@ void WorkshopChangeJob::onPostFinished(const QJsonDocument& response)
     if (!response.isEmpty()) {
         QJsonObject respObj = response.object();
         if (respObj.value(QStringLiteral("type")).toString() == QLatin1String("error")) {
-            errorMessage = respObj.value(QStringLiteral("result"))
-                               .toObject()
-                               .value(QStringLiteral("message"))
-                               .toString();
+            errorMessage =
+                respObj.value(QStringLiteral("result")).toObject().value(QStringLiteral("message")).toString();
         } else {
-            m_changeId = respObj.value(QStringLiteral("result"))
-                             .toObject()
-                             .value(QStringLiteral("id"))
-                             .toString();
+            m_changeId = respObj.value(QStringLiteral("result")).toObject().value(QStringLiteral("id")).toString();
         }
     } else {
         errorMessage = QStringLiteral("Connection failed or invalid response from workshopd API.");
@@ -89,9 +85,10 @@ void WorkshopChangeJob::pollWait()
         return;
     }
 
-    WorkshopApi::queryAsync(
-        QStringLiteral("/v1/changes/%1/wait").arg(m_changeId), this,
-        [this](const QJsonDocument& doc) { onWaitFinished(doc); });
+    WorkshopApi::queryAsync(QStringLiteral("/v1/changes/%1/wait").arg(m_changeId), this,
+                            [this](const QJsonDocument& doc) {
+                                onWaitFinished(doc);
+                            });
 }
 
 void WorkshopChangeJob::onWaitFinished(const QJsonDocument& response)
@@ -109,13 +106,11 @@ void WorkshopChangeJob::onWaitFinished(const QJsonDocument& response)
         if (changeStatus == QLatin1String("Error")) {
             QString err = waitResult.value(QStringLiteral("err")).toString();
             setError(1);
-            setErrorText(err.isEmpty() ? QStringLiteral("Unknown daemon error during transition.")
-                                           : err);
+            setErrorText(err.isEmpty() ? QStringLiteral("Unknown daemon error during transition.") : err);
             emitResult();
             return;
         }
-        if (changeStatus == QLatin1String("starting")
-            || changeStatus == QLatin1String("stopping")
+        if (changeStatus == QLatin1String("starting") || changeStatus == QLatin1String("stopping")
             || changeStatus == QLatin1String("launching")) {
             m_pollTimer->start();
             return;

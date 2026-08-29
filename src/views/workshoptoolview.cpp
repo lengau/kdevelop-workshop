@@ -601,8 +601,7 @@ void WorkshopToolView::removeWorkshop(const QString& workshopName)
                 clearTransitionState(workshopName);
                 if (job->error()) {
                     m_output->setText(
-                        QStringLiteral("Failed to fully remove workshop %1: %2")
-                            .arg(workshopName, job->errorText()));
+                        QStringLiteral("Failed to fully remove workshop %1: %2").arg(workshopName, job->errorText()));
                 } else {
                     m_output->setText(QStringLiteral("Workshop %1 removed successfully.").arg(workshopName));
                 }
@@ -682,8 +681,8 @@ void WorkshopToolView::performAction(const QString& workshopName, const QString&
                     m_output->setText(QStringLiteral("Failed to perform action %1 on workshop %2: %3")
                                           .arg(action, workshopName, job->errorText()));
                 } else {
-                    m_output->setText(QStringLiteral("Action %1 performed successfully on workshop %2.")
-                                          .arg(action, workshopName));
+                    m_output->setText(
+                        QStringLiteral("Action %1 performed successfully on workshop %2.").arg(action, workshopName));
                 }
                 refresh();
                 job->deleteLater();

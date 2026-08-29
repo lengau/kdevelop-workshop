@@ -436,8 +436,7 @@ void WorkshopTerminalToolView::startWorkshop()
                 m_startBtn->setEnabled(true);
                 if (job->error()) {
                     KMessageBox::error(
-                        this, i18n("Failed to start/stop/launch workshop %1: %2", workshopName,
-                                    job->errorText()),
+                        this, i18n("Failed to start/stop/launch workshop %1: %2", workshopName, job->errorText()),
                         i18n("Action Failed"));
                 } else {
                     Q_EMIT m_plugin->workshopsRefreshed();
