@@ -1,6 +1,7 @@
 #include "workshoptoolview.h"
 #include "kdevelop-workshop.h"
 #include "api/workshopapi.h"
+#include "workshopchangejob.h"
 #include "wizard/workshopwizard.h"
 #include "sketchsdk/sketchsdkpanel.h"
 #include "sketchsdk/parsesketchsdk.h"
@@ -546,7 +547,6 @@ void WorkshopToolView::removeWorkshop(const QString& workshopName)
         return;
     }
 
-    // Set transition state to Removing
     m_transitioningWorkshops.insert(workshopName, QStringLiteral("Removing"));
     if (m_workshopWidgets.contains(workshopName)) {
         auto widgets = m_workshopWidgets.value(workshopName);
@@ -596,91 +596,19 @@ void WorkshopToolView::removeWorkshop(const QString& workshopName)
                 return;
             }
 
-            QJsonObject req;
-            req.insert(QStringLiteral("names"), QJsonArray{workshopName});
-            req.insert(QStringLiteral("action"), QStringLiteral("remove"));
-            WorkshopApi::queryAsync(
-                QStringLiteral("/v1/projects/%1/workshops").arg(projectId),
-                QJsonDocument(req).toJson(QJsonDocument::Compact), QStringLiteral("POST"), this,
-                [this, projectPath, workshopName](const QJsonDocument& resp) {
-                    if (!ProjectSelectionGuard::selectionMatches(projectPath, m_lastProjectPath)) {
-                        return;
-                    }
-
-                    bool success = false;
-                    QString changeId;
-                    QString errorMessage;
-
-                    if (!resp.isEmpty()) {
-                        QJsonObject respObj = resp.object();
-                        if (respObj.value(QStringLiteral("type")).toString() == QLatin1String("error")) {
-                            errorMessage = respObj.value(QStringLiteral("result"))
-                                               .toObject()
-                                               .value(QStringLiteral("message"))
-                                               .toString();
-                            if (errorMessage.contains(QStringLiteral("not launched"))
-                                || errorMessage.contains(QStringLiteral("not found"))) {
-                                success = true;
-                                errorMessage.clear();
-                            }
-                        } else {
-                            success = true;
-                            changeId = respObj.value(QStringLiteral("result"))
-                                           .toObject()
-                                           .value(QStringLiteral("id"))
-                                           .toString();
-                        }
-                    } else {
-                        errorMessage = QStringLiteral("Connection failed or invalid response from workshopd API.");
-                    }
-
-                    if (!success) {
-                        clearTransitionState(workshopName);
-                        m_output->setText(
-                            QStringLiteral("Failed to fully remove workshop %1: %2").arg(workshopName, errorMessage));
-                        refresh();
-                        return;
-                    }
-
-                    if (changeId.isEmpty()) {
-                        clearTransitionState(workshopName);
-                        m_output->setText(QStringLiteral("Workshop %1 removed successfully.").arg(workshopName));
-                        refresh();
-                        return;
-                    }
-
-                    WorkshopApi::queryAsync(
-                        QStringLiteral("/v1/changes/%1/wait").arg(changeId), this,
-                        [this, projectPath, workshopName](const QJsonDocument& waitResp) {
-                            if (!ProjectSelectionGuard::selectionMatches(projectPath, m_lastProjectPath)) {
-                                return;
-                            }
-
-                            bool waitSuccess = true;
-                            QString errorMessage;
-                            if (!waitResp.isEmpty()) {
-                                QJsonObject waitResult = waitResp.object().value(QStringLiteral("result")).toObject();
-                                QString changeStatus = waitResult.value(QStringLiteral("status")).toString();
-                                if (changeStatus == QLatin1String("Error")) {
-                                    waitSuccess = false;
-                                    errorMessage = waitResult.value(QStringLiteral("err")).toString();
-                                }
-                            } else {
-                                waitSuccess = false;
-                                errorMessage = QStringLiteral("Timed out waiting for container removal.");
-                            }
-
-                            clearTransitionState(workshopName);
-                            if (waitSuccess) {
-                                m_output->setText(
-                                    QStringLiteral("Workshop %1 removed successfully.").arg(workshopName));
-                            } else {
-                                m_output->setText(QStringLiteral("Failed to fully remove workshop %1: %2")
-                                                      .arg(workshopName, errorMessage));
-                            }
-                            refresh();
-                        });
-                });
+            auto* job = new WorkshopChangeJob(projectId, workshopName, QStringLiteral("remove"), this);
+            connect(job, &KJob::result, this, [this, workshopName](KJob* job) {
+                clearTransitionState(workshopName);
+                if (job->error()) {
+                    m_output->setText(
+                        QStringLiteral("Failed to fully remove workshop %1: %2")
+                            .arg(workshopName, job->errorText()));
+                } else {
+                    m_output->setText(QStringLiteral("Workshop %1 removed successfully.").arg(workshopName));
+                }
+                refresh();
+                job->deleteLater();
+            });
         });
 }
 
@@ -747,92 +675,19 @@ void WorkshopToolView::performAction(const QString& workshopName, const QString&
                 return;
             }
 
-            QJsonObject req;
-            req.insert(QStringLiteral("names"), QJsonArray{workshopName});
-            req.insert(QStringLiteral("action"), action);
-
-            WorkshopApi::queryAsync(
-                QStringLiteral("/v1/projects/%1/workshops").arg(projectId),
-                QJsonDocument(req).toJson(QJsonDocument::Compact), QStringLiteral("POST"), this,
-                [this, projectPath, workshopName, action](const QJsonDocument& resp) {
-                    if (!ProjectSelectionGuard::selectionMatches(projectPath, m_lastProjectPath)) {
-                        return;
-                    }
-
-                    bool success = false;
-                    QString changeId;
-                    QString errorMessage;
-
-                    if (!resp.isEmpty()) {
-                        QJsonObject respObj = resp.object();
-                        if (respObj.value(QStringLiteral("type")).toString() == QLatin1String("error")) {
-                            errorMessage = respObj.value(QStringLiteral("result"))
-                                               .toObject()
-                                               .value(QStringLiteral("message"))
-                                               .toString();
-                        } else {
-                            success = true;
-                            changeId = respObj.value(QStringLiteral("result"))
-                                           .toObject()
-                                           .value(QStringLiteral("id"))
-                                           .toString();
-                        }
-                    } else {
-                        errorMessage = QStringLiteral("Connection failed or invalid response from workshopd API.");
-                    }
-
-                    if (!success) {
-                        clearTransitionState(workshopName);
-                        m_output->setText(QStringLiteral("Failed to perform action %1 on workshop %2: %3")
-                                              .arg(action, workshopName, errorMessage));
-                        refresh();
-                        return;
-                    }
-
-                    if (changeId.isEmpty()) {
-                        clearTransitionState(workshopName);
-                        m_output->setText(QStringLiteral("Action %1 performed successfully on workshop %2.")
-                                              .arg(action, workshopName));
-                        refresh();
-                        return;
-                    }
-
-                    WorkshopApi::queryAsync(
-                        QStringLiteral("/v1/changes/%1/wait").arg(changeId), this,
-                        [this, projectPath, workshopName, action](const QJsonDocument& waitResp) {
-                            if (!ProjectSelectionGuard::selectionMatches(projectPath, m_lastProjectPath)) {
-                                return;
-                            }
-
-                            bool waitSuccess = true;
-                            QString errorMessage;
-                            if (!waitResp.isEmpty()) {
-                                QJsonObject waitResult = waitResp.object().value(QStringLiteral("result")).toObject();
-                                QString changeStatus = waitResult.value(QStringLiteral("status")).toString();
-                                if (changeStatus == QLatin1String("Error")) {
-                                    waitSuccess = false;
-                                    errorMessage = waitResult.value(QStringLiteral("err")).toString();
-                                    if (errorMessage.isEmpty()) {
-                                        errorMessage = QStringLiteral("Unknown daemon error during transition.");
-                                    }
-                                }
-                            } else {
-                                waitSuccess = false;
-                                errorMessage =
-                                    QStringLiteral("Timed out or lost connection while waiting for daemon change.");
-                            }
-
-                            clearTransitionState(workshopName);
-                            if (waitSuccess) {
-                                m_output->setText(QStringLiteral("Action %1 performed successfully on workshop %2.")
-                                                      .arg(action, workshopName));
-                            } else {
-                                m_output->setText(QStringLiteral("Failed to perform action %1 on workshop %2: %3")
-                                                      .arg(action, workshopName, errorMessage));
-                            }
-                            refresh();
-                        });
-                });
+            auto* job = new WorkshopChangeJob(projectId, workshopName, action, this);
+            connect(job, &KJob::result, this, [this, workshopName, action](KJob* job) {
+                clearTransitionState(workshopName);
+                if (job->error()) {
+                    m_output->setText(QStringLiteral("Failed to perform action %1 on workshop %2: %3")
+                                          .arg(action, workshopName, job->errorText()));
+                } else {
+                    m_output->setText(QStringLiteral("Action %1 performed successfully on workshop %2.")
+                                          .arg(action, workshopName));
+                }
+                refresh();
+                job->deleteLater();
+            });
         });
 }
 
